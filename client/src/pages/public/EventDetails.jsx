@@ -1,17 +1,25 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, Calendar, Clock, MapPin, Building2, Trophy, ListChecks, Users, Hourglass,
+  ArrowLeft, Calendar, Clock, MapPin, Building2, Trophy, ListChecks, Users, Hourglass, CircleCheck,
 } from 'lucide-react';
 import api from '../../services/api';
 import useAuth from '../../hooks/useAuth';
+import { getMyRegistrations, registerForEvent } from '../../services/registrationService';
+import RegisterModal from '../../components/events/RegisterModal';
 import { CATEGORY_STYLES } from '../../utils/constants';
 import { formatDate, formatFee } from '../../utils/formatDate';
+
+const DAY = 24 * 60 * 60 * 1000;
 
 export default function EventDetails() {
   const { id } = useParams();
   const { user } = useAuth();
+  const isStudent = user?.role === 'student';
+
   const [result, setResult] = useState({ key: null, event: null, error: '' });
+  const [myReg, setMyReg] = useState({ key: null, registration: null });
+  const [showRegister, setShowRegister] = useState(false);
   const [notice, setNotice] = useState('');
 
   // Load this event from the backend
@@ -30,8 +38,25 @@ export default function EventDetails() {
     };
   }, [id]);
 
+  // If a student is logged in, find out whether they already registered
+  useEffect(() => {
+    if (!isStudent) return;
+    let cancelled = false;
+    getMyRegistrations()
+      .then((regs) => {
+        if (!cancelled) {
+          setMyReg({ key: id, registration: regs.find((r) => r.event._id === id) || null });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [id, isStudent]);
+
   const loading = result.key !== id;
   const event = result.event;
+  const registration = myReg.key === id ? myReg.registration : null;
 
   if (loading) {
     return <p className="py-24 text-center text-gray-500">Loading event...</p>;
@@ -50,9 +75,20 @@ export default function EventDetails() {
 
   const style = CATEGORY_STYLES[event.category] || CATEGORY_STYLES.Technical;
   const soldOut = event.seatsLeft === 0;
-  const closed = event.registrationDeadline && new Date(event.registrationDeadline) < new Date();
+  const now = new Date().getTime();
+  const closed =
+    (event.registrationDeadline && new Date(event.registrationDeadline).getTime() + DAY < now) ||
+    new Date(event.date).getTime() + DAY < now;
   const filled = event.totalSeats - event.seatsLeft;
   const percentFull = Math.round((filled / event.totalSeats) * 100);
+
+  const handleRegister = async (payload) => {
+    const data = await registerForEvent(id, payload);
+    setMyReg({ key: id, registration: data.registration });
+    setResult((r) => ({ ...r, event: { ...r.event, seatsLeft: data.seatsLeft } }));
+    setShowRegister(false);
+    setNotice('You are registered! Your QR ticket is in My Registrations.');
+  };
 
   // Decide which button to show in the register card
   let action;
@@ -62,11 +98,23 @@ export default function EventDetails() {
         Log in to register
       </Link>
     );
-  } else if (user.role !== 'student') {
+  } else if (!isStudent) {
     action = (
       <p className="rounded-lg bg-gray-100 px-3 py-2 text-center text-sm text-gray-600">
         Only students can register for events.
       </p>
+    );
+  } else if (registration) {
+    action = (
+      <div className="rounded-lg bg-green-50 px-3 py-3 text-center text-sm text-green-800">
+        <p className="flex items-center justify-center gap-1.5 font-medium">
+          <CircleCheck size={16} /> You are registered
+        </p>
+        <p className="mt-1">Ticket: {registration.ticketCode}</p>
+        <Link to="/student/registrations" className="mt-2 inline-block font-medium text-primary">
+          View my ticket
+        </Link>
+      </div>
     );
   } else if (soldOut || closed) {
     action = (
@@ -77,7 +125,7 @@ export default function EventDetails() {
   } else {
     action = (
       <button
-        onClick={() => setNotice('Registration will be switched on in the next build step.')}
+        onClick={() => setShowRegister(true)}
         className="w-full rounded-lg bg-accent py-2.5 font-medium text-white"
       >
         Register now
@@ -193,9 +241,13 @@ export default function EventDetails() {
           )}
 
           <div className="mt-5">{action}</div>
-          {notice && <p className="mt-3 rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-800">{notice}</p>}
+          {notice && <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
         </aside>
       </div>
+
+      {showRegister && (
+        <RegisterModal event={event} onClose={() => setShowRegister(false)} onSubmit={handleRegister} />
+      )}
     </div>
   );
 }

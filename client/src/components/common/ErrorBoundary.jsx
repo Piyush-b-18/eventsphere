@@ -1,6 +1,6 @@
 import { Component } from 'react';
 
-// Temporary helper: shows the crash message on the page instead of a white screen
+// Catches any crash in the app and shows a friendly screen instead of a white page
 export default class ErrorBoundary extends Component {
   state = { error: null };
 
@@ -11,11 +11,17 @@ export default class ErrorBoundary extends Component {
   render() {
     if (this.state.error) {
       return (
-        <div className="mx-auto max-w-3xl p-8">
-          <h1 className="text-xl font-bold text-red-700">Something went wrong on this page</h1>
-          <pre className="mt-4 overflow-auto rounded-lg bg-red-50 p-4 text-sm text-red-800">
-            {String(this.state.error?.stack || this.state.error)}
-          </pre>
+        <div className="mx-auto max-w-xl px-4 py-24 text-center">
+          <h1 className="text-2xl font-bold">Something went wrong</h1>
+          <p className="mt-2 text-gray-600">Please refresh the page or go back to the home page.</p>
+          <a href="/" className="mt-6 inline-block rounded-full bg-primary px-5 py-2 font-medium text-white">
+            Go home
+          </a>
+          {import.meta.env.DEV && (
+            <pre className="mt-6 overflow-auto rounded-lg bg-red-50 p-4 text-left text-xs text-red-800">
+              {String(this.state.error?.stack || this.state.error)}
+            </pre>
+          )}
         </div>
       );
     }

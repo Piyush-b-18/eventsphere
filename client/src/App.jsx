@@ -2,84 +2,93 @@ import { Routes, Route } from 'react-router-dom';
 import Navbar from './components/layout/Navbar';
 import Footer from './components/layout/Footer';
 import ProtectedRoute from './components/auth/ProtectedRoute';
+
 import Home from './pages/public/Home';
 import Events from './pages/public/Events';
 import EventDetails from './pages/public/EventDetails';
+import About from './pages/public/About';
+import NotFound from './pages/public/NotFound';
 import Placeholder from './pages/public/Placeholder';
+
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
+import MyRegistrations from './pages/student/MyRegistrations';
+
+import OrganizerDashboard from './pages/organizer/OrganizerDashboard';
+import CreateEvent from './pages/organizer/CreateEvent';
+import EditEvent from './pages/organizer/EditEvent';
+import Participants from './pages/organizer/Participants';
+
+import AdminDashboard from './pages/admin/AdminDashboard';
+import ApproveEvents from './pages/admin/ApproveEvents';
+
+const studentOnly = (page) => (
+  <ProtectedRoute roles={['student']}>{page}</ProtectedRoute>
+);
+
+const organizerOnly = (page) => (
+  <ProtectedRoute roles={['organizer', 'admin']}>{page}</ProtectedRoute>
+);
+
+const adminOnly = (page) => (
+  <ProtectedRoute roles={['admin']}>{page}</ProtectedRoute>
+);
 
 export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
+
       <main className="flex-1">
         <Routes>
           {/* Public pages */}
           <Route path="/" element={<Home />} />
           <Route path="/events" element={<Events />} />
           <Route path="/events/:id" element={<EventDetails />} />
-          <Route path="/about" element={<Placeholder title="About" />} />
+          <Route path="/about" element={<About />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
 
-          {/* Student only */}
+          {/* Student */}
           <Route
             path="/student/registrations"
-            element={
-              <ProtectedRoute roles={['student']}>
-                <Placeholder title="My Registrations" />
-              </ProtectedRoute>
-            }
+            element={studentOnly(<MyRegistrations />)}
           />
 
-          {/* Organizer (admins can see too) */}
+          {/* Organizer (admins can use these too) */}
           <Route
             path="/organizer"
-            element={
-              <ProtectedRoute roles={['organizer', 'admin']}>
-                <Placeholder title="Organizer Dashboard" />
-              </ProtectedRoute>
-            }
+            element={organizerOnly(<OrganizerDashboard />)}
           />
           <Route
             path="/organizer/create"
-            element={
-              <ProtectedRoute roles={['organizer', 'admin']}>
-                <Placeholder title="Create Event" />
-              </ProtectedRoute>
-            }
+            element={organizerOnly(<CreateEvent />)}
+          />
+          <Route
+            path="/organizer/edit/:id"
+            element={organizerOnly(<EditEvent />)}
+          />
+          <Route
+            path="/organizer/participants/:id"
+            element={organizerOnly(<Participants />)}
           />
 
           {/* Admin only */}
-          <Route
-            path="/admin"
-            element={
-              <ProtectedRoute roles={['admin']}>
-                <Placeholder title="Admin Dashboard" />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/admin" element={adminOnly(<AdminDashboard />)} />
           <Route
             path="/admin/approve"
-            element={
-              <ProtectedRoute roles={['admin']}>
-                <Placeholder title="Approve Events" />
-              </ProtectedRoute>
-            }
+            element={adminOnly(<ApproveEvents />)}
           />
           <Route
             path="/admin/users"
-            element={
-              <ProtectedRoute roles={['admin']}>
-                <Placeholder title="Manage Users" />
-              </ProtectedRoute>
-            }
+            element={adminOnly(<Placeholder title="Manage Users" />)}
           />
 
-          <Route path="*" element={<Placeholder title="Page not found" />} />
+          {/* Catch-all route: must be last */}
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
+
       <Footer />
     </div>
   );
