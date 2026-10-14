@@ -1,3 +1,4 @@
+const Registration = require('../models/Registration')
 const Event = require('../models/Event');
 const { uploadPoster } = require('../services/uploadService');
 
@@ -145,6 +146,7 @@ exports.deleteEvent = async (req, res, next) => {
       return res.status(403).json({ message: 'You can only delete your own events' });
     }
 
+    await Registration.deleteMany({ event: event._id });
     await event.deleteOne();
     res.json({ message: 'Event deleted' });
   } catch (error) {
